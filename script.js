@@ -5,19 +5,56 @@ const stopButton = document.getElementById("stopCamera");
 const cameraStatus = document.getElementById("cameraStatus");
 
 const peopleCount = document.getElementById("peopleCount");
+const occupancyRate = document.getElementById("occupancyRate");
+
+const homeScreen = document.getElementById("homeScreen");
+const recordScreen = document.getElementById("recordScreen");
+const viewScreen = document.getElementById("viewScreen");
+
+// 教室の定員
+const CLASSROOM_CAPACITY = 40;
 
 let cameraStream = null;
 let model = null;
 let isDetecting = false;
 
+// 画面切り替え
+function showScreen(screen) {
+    homeScreen.hidden = true;
+    recordScreen.hidden = true;
+    viewScreen.hidden = true;
+
+    screen.hidden = false;
+}
+
+document.getElementById("goRecord").addEventListener("click", () => {
+    showScreen(recordScreen);
+});
+
+document.getElementById("goView").addEventListener("click", () => {
+    showScreen(viewScreen);
+});
+
+document.getElementById("backHome1").addEventListener("click", () => {
+    showScreen(homeScreen);
+});
+
+document.getElementById("backHome2").addEventListener("click", () => {
+    showScreen(homeScreen);
+});
+
 // カメラ開始
 startButton.addEventListener("click", async () => {
+    if (isDetecting) return;
+
     try {
         cameraStatus.textContent = "AIモデルを読み込み中...";
 
         if (!model) {
             model = await cocoSsd.load();
         }
+
+        cameraStatus.textContent = "カメラを起動中...";
 
         cameraStream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: "environment" },
@@ -29,6 +66,7 @@ startButton.addEventListener("click", async () => {
 
         isDetecting = true;
         cameraStatus.textContent = "人数を測定中";
+
         detectPeople();
 
     } catch (error) {
@@ -49,7 +87,15 @@ async function detectPeople() {
             person.score >= 0.5
         );
 
-        peopleCount.textContent = people.length;
+        const count = people.length;
+
+        peopleCount.textContent = count;
+
+        const rate = Math.round(
+            (count / CLASSROOM_CAPACITY) * 100
+        );
+
+        occupancyRate.textContent = rate;
 
     } catch (error) {
         console.error("Detection Error:", error);
@@ -71,5 +117,6 @@ stopButton.addEventListener("click", () => {
 
     video.srcObject = null;
     peopleCount.textContent = "0";
+    occupancyRate.textContent = "0";
     cameraStatus.textContent = "カメラは停止中です";
 });

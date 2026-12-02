@@ -34,6 +34,59 @@ main {
     margin: 25px auto;
 }
 
+/* ホーム画面 */
+.home-area {
+    background: white;
+    padding: 30px 20px;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    text-align: center;
+}
+
+.home-area h2 {
+    margin-top: 0;
+    margin-bottom: 25px;
+}
+
+.home-area button {
+    display: block;
+    width: 100%;
+    max-width: 400px;
+    margin: 15px auto;
+    padding: 20px;
+    font-size: 20px;
+}
+
+/* 記録画面 */
+.camera-area {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    text-align: center;
+}
+
+.camera-area h2 {
+    margin-top: 0;
+}
+
+label {
+    display: block;
+    text-align: left;
+    margin-bottom: 8px;
+    font-weight: bold;
+}
+
+input {
+    width: 100%;
+    padding: 13px;
+    margin-bottom: 20px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 16px;
+}
+
+/* 人数・混雑率 */
 .status-area {
     display: flex;
     gap: 15px;
@@ -42,11 +95,10 @@ main {
 
 .status-card {
     flex: 1;
-    background: white;
+    background: #f8fafc;
     padding: 20px;
     text-align: center;
     border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .status-card h2 {
@@ -61,18 +113,7 @@ main {
     margin: 10px 0;
 }
 
-.camera-area {
-    background: white;
-    padding: 20px;
-    border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-    text-align: center;
-}
-
-.camera-area h2 {
-    margin-top: 0;
-}
-
+/* カメラ */
 video {
     width: 100%;
     max-height: 450px;
@@ -81,13 +122,7 @@ video {
     object-fit: contain;
 }
 
-.buttons {
-    display: flex;
-    justify-content: center;
-    gap: 12px;
-    margin-top: 15px;
-}
-
+/* ボタン */
 button {
     border: none;
     border-radius: 8px;
@@ -98,8 +133,25 @@ button {
     cursor: pointer;
 }
 
+button:hover {
+    opacity: 0.85;
+}
+
 #stopCamera {
     background: #64748b;
+}
+
+#backHome1,
+#backHome2 {
+    background: #64748b;
+    margin-bottom: 20px;
+}
+
+.buttons {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 15px;
 }
 
 #cameraStatus {
@@ -107,6 +159,20 @@ button {
     font-size: 14px;
 }
 
+/* 記録一覧 */
+#recordList {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+/* 非表示画面 */
+[hidden] {
+    display: none !important;
+}
+
+/* スマホ対応 */
 @media (max-width: 500px) {
     header h1 {
         font-size: 21px;

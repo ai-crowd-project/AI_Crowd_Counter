@@ -11,38 +11,80 @@
 
     <header>
         <h1>AI教室混雑度モニター</h1>
-        <p>カメラを使って教室の混雑状況を確認</p>
+        <p>教室の混雑状況をリアルタイムで確認</p>
     </header>
 
     <main>
-        <section class="status-area">
-            <div class="status-card">
-                <h2>現在の人数</h2>
-                <p><span id="peopleCount">0</span> 人</p>
-            </div>
 
-            <div class="status-card">
-                <h2>混雑率</h2>
-                <p><span id="occupancyRate">0</span> %</p>
+        <!-- ホーム画面 -->
+        <section id="homeScreen" class="home-area">
+            <h2>メニュー</h2>
+            <button id="goRecord">記録をする</button>
+            <button id="goView">記録を見る</button>
+        </section>
+
+        <!-- 記録画面 -->
+        <section id="recordScreen" hidden>
+
+            <button id="backHome1">ホームに戻る</button>
+
+            <h2>混雑状況を記録</h2>
+
+            <div class="camera-area">
+
+                <label for="classroomName">教室名</label>
+                <input
+                    type="text"
+                    id="classroomName"
+                    placeholder="例：3年1組 教室"
+                >
+
+                <section class="status-area">
+                    <div class="status-card">
+                        <h2>現在の人数</h2>
+                        <p><span id="peopleCount">0</span> 人</p>
+                    </div>
+
+                    <div class="status-card">
+                        <h2>混雑率</h2>
+                        <p><span id="occupancyRate">0</span> %</p>
+                    </div>
+                </section>
+
+                <h3>カメラ映像</h3>
+
+                <video id="camera" autoplay playsinline muted></video>
+
+                <div class="buttons">
+                    <button id="startCamera">カメラ開始</button>
+                    <button id="stopCamera">カメラ停止</button>
+                </div>
+
+                <p id="cameraStatus">カメラは停止中です</p>
+
             </div>
         </section>
 
-        <section class="camera-area">
-            <h2>カメラ映像</h2>
+        <!-- 記録を見る画面 -->
+        <section id="viewScreen" hidden>
 
-            <video id="camera" autoplay playsinline muted></video>
+            <button id="backHome2">ホームに戻る</button>
 
-            <div class="buttons">
-                <button id="startCamera">カメラ開始</button>
-                <button id="stopCamera">カメラ停止</button>
+            <h2>記録一覧</h2>
+
+            <p>直近30分の記録を表示します。</p>
+
+            <div id="recordList">
+                <p>まだ記録がありません。</p>
             </div>
 
-            <p id="cameraStatus">カメラは停止中です</p>
         </section>
+
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
-<script src="script.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+    <script src="script.js"></script>
+
 </body>
 </html>
