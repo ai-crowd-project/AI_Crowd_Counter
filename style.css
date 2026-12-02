@@ -52,9 +52,13 @@ main {
     display: block;
     width: 100%;
     max-width: 400px;
-    margin: 15px auto;
+    margin: 0 auto 20px;
     padding: 20px;
     font-size: 20px;
+}
+
+.home-area button:last-child {
+    margin-bottom: 0;
 }
 
 /* 記録画面 */

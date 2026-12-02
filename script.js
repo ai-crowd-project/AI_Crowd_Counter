@@ -11,7 +11,6 @@ const homeScreen = document.getElementById("homeScreen");
 const recordScreen = document.getElementById("recordScreen");
 const viewScreen = document.getElementById("viewScreen");
 
-// 教室の定員
 const CLASSROOM_CAPACITY = 40;
 
 let cameraStream = null;
@@ -25,6 +24,8 @@ function showScreen(screen) {
     viewScreen.hidden = true;
 
     screen.hidden = false;
+
+    window.scrollTo(0, 0);
 }
 
 document.getElementById("goRecord").addEventListener("click", () => {
@@ -43,6 +44,35 @@ document.getElementById("backHome2").addEventListener("click", () => {
     showScreen(homeScreen);
 });
 
+// AIライブラリを必要なときに読み込む
+function loadScript(src) {
+    return new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = src;
+
+        script.onload = resolve;
+        script.onerror = reject;
+
+        document.head.appendChild(script);
+    });
+}
+
+async function loadAIModel() {
+    if (model) return model;
+
+    await loadScript(
+        "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"
+    );
+
+    await loadScript(
+        "https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"
+    );
+
+    model = await cocoSsd.load();
+
+    return model;
+}
+
 // カメラ開始
 startButton.addEventListener("click", async () => {
     if (isDetecting) return;
@@ -50,9 +80,7 @@ startButton.addEventListener("click", async () => {
     try {
         cameraStatus.textContent = "AIモデルを読み込み中...";
 
-        if (!model) {
-            model = await cocoSsd.load();
-        }
+        await loadAIModel();
 
         cameraStatus.textContent = "カメラを起動中...";
 
