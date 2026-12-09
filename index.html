@@ -18,10 +18,22 @@
 
         <!-- ホーム画面 -->
         <section id="homeScreen" class="home-area">
+
             <h2>メニュー</h2>
+
+            <!-- Googleログイン -->
+            <div id="authArea">
+                <p id="loginStatus">ログインしていません</p>
+                <button id="googleLoginButton">
+                    Googleでログイン
+                </button>
+            </div>
+
             <button id="goRecord">記録をする</button>
             <button id="goView">記録を見る</button>
+
         </section>
+
 
         <!-- 記録画面 -->
         <section id="recordScreen" hidden>
@@ -33,6 +45,7 @@
             <div class="camera-area">
 
                 <label for="classroomName">教室名</label>
+
                 <input
                     type="text"
                     id="classroomName"
@@ -40,20 +53,31 @@
                 >
 
                 <section class="status-area">
+
                     <div class="status-card">
                         <h2>現在の人数</h2>
-                        <p><span id="peopleCount">0</span> 人</p>
+                        <p>
+                            <span id="peopleCount">0</span> 人
+                        </p>
                     </div>
 
                     <div class="status-card">
                         <h2>混雑率</h2>
-                        <p><span id="occupancyRate">0</span> %</p>
+                        <p>
+                            <span id="occupancyRate">0</span> %
+                        </p>
                     </div>
+
                 </section>
 
                 <h3>カメラ映像</h3>
 
-                <video id="camera" autoplay playsinline muted></video>
+                <video
+                    id="camera"
+                    autoplay
+                    playsinline
+                    muted
+                ></video>
 
                 <div class="buttons">
                     <button id="startCamera">カメラ開始</button>
@@ -64,6 +88,7 @@
 
             </div>
         </section>
+
 
         <!-- 記録を見る画面 -->
         <section id="viewScreen" hidden>
@@ -84,5 +109,6 @@
 
     <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
     <script type="module" src="script.js"></script>
+
 </body>
 </html>
