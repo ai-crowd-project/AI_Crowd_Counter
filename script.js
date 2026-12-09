@@ -1,4 +1,18 @@
 
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getFirestore } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyCcmnDD-NC407qN80CqYAeFKf2Lmexk3is",
+    authDomain: "ai-crowd-counter.firebaseapp.com",
+    projectId: "ai-crowd-counter",
+    storageBucket: "ai-crowd-counter.firebasestorage.app",
+    messagingSenderId: "792422142836",
+    appId: "1:792422142836:web:21e5ea8f5ac122d0dad221"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
 const video = document.getElementById("camera");
 const startButton = document.getElementById("startCamera");
 const stopButton = document.getElementById("stopCamera");
