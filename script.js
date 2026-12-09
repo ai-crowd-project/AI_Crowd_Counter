@@ -14,13 +14,15 @@ import {
 import {
     getAuth,
     onAuthStateChanged,
-    signInAnonymously
+    GoogleAuthProvider,
+    signInWithRedirect,
+    getRedirectResult
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
 
-// ==============================
+// =====================================
 // Firebase設定
-// ==============================
+// =====================================
 
 const firebaseConfig = {
     apiKey: "AIzaSyCcmnDD-NC407qN80CqYAeFKf2Lmexk3is",
@@ -34,17 +36,21 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const auth = getAuth(app);
+const googleProvider = new GoogleAuthProvider();
 
 
-// ==============================
-// HTML要素の取得
-// ==============================
+// =====================================
+// HTML要素
+// =====================================
 
 const video = document.getElementById("camera");
 
 const startButton = document.getElementById("startCamera");
 const stopButton = document.getElementById("stopCamera");
+
 const cameraStatus = document.getElementById("cameraStatus");
+const loginStatus = document.getElementById("loginStatus");
+const googleLoginButton = document.getElementById("googleLoginButton");
 
 const peopleCount = document.getElementById("peopleCount");
 const occupancyRate = document.getElementById("occupancyRate");
@@ -57,9 +63,9 @@ const recordScreen = document.getElementById("recordScreen");
 const viewScreen = document.getElementById("viewScreen");
 
 
-// ==============================
+// =====================================
 // 基本設定
-// ==============================
+// =====================================
 
 const CLASSROOM_CAPACITY = 40;
 const INPUT_SIZE = 640;
@@ -67,62 +73,96 @@ const INPUT_SIZE = 640;
 const CONFIDENCE_THRESHOLD = 0.4;
 const NMS_THRESHOLD = 0.45;
 
-const SAVE_INTERVAL = 10 * 1000;
+// 保存間隔
+// テスト中は 10 * 1000 に変更
+// 通常運用では 5 * 60 * 1000 に戻す
+const SAVE_INTERVAL = 5 * 60 * 1000;
+
+// 記録の表示期間
 const RECORD_LIMIT = 30 * 60 * 1000;
 
 
-// ==============================
+// =====================================
 // 状態管理
-// ==============================
+// =====================================
 
+let currentUser = null;
 let cameraStream = null;
 let model = null;
 
 let isDetecting = false;
 let saveTimer = null;
 
-let currentUser = null;
 
-let resolveAuthReady;
+// =====================================
+// Googleログイン
+// =====================================
 
-const authReady = new Promise(resolve => {
-    resolveAuthReady = resolve;
-});
+onAuthStateChanged(auth, (user) => {
 
-
-// ==============================
-// Firebase匿名認証
-// ==============================
-
-onAuthStateChanged(auth, async (user) => {
+    currentUser = user;
 
     if (user) {
-        currentUser = user;
+
+        loginStatus.textContent =
+            "ログイン中：" + (user.email || "Googleアカウント");
+
+        googleLoginButton.textContent =
+            "ログイン済み";
 
         cameraStatus.textContent =
             "認証ID: " + user.uid;
 
-        resolveAuthReady(user);
-
     } else {
-        try {
-            await signInAnonymously(auth);
 
-        } catch (error) {
-            console.error("認証エラー:", error);
+        loginStatus.textContent =
+            "ログインしていません";
 
-            cameraStatus.textContent =
-                "認証に失敗しました";
-
-            resolveAuthReady(null);
-        }
+        googleLoginButton.textContent =
+            "Googleでログイン";
     }
 });
 
 
-// ==============================
+// Googleログインボタン
+googleLoginButton.addEventListener("click", async () => {
+
+    try {
+
+        googleLoginButton.disabled = true;
+
+        loginStatus.textContent =
+            "Googleログイン画面へ移動します...";
+
+        await signInWithRedirect(auth, googleProvider);
+
+    } catch (error) {
+
+        console.error("Googleログインエラー:", error);
+
+        loginStatus.textContent =
+            "ログインエラー: " + error.message;
+
+        googleLoginButton.disabled = false;
+    }
+});
+
+
+// リダイレクト後のログイン結果
+getRedirectResult(auth).catch((error) => {
+
+    console.error("ログイン結果エラー:", error);
+
+    loginStatus.textContent =
+        "ログインに失敗しました: " + error.message;
+
+    googleLoginButton.disabled = false;
+});
+
+
+// =====================================
 // 画面切り替え
-// ==============================
+// =====================================
 
 function showScreen(screen) {
 
@@ -153,14 +193,15 @@ document.getElementById("backHome2").addEventListener("click", () => {
 });
 
 
-// ==============================
+// =====================================
 // Firestoreに記録を保存
-// ==============================
+// =====================================
 
 async function saveRecord() {
 
     if (!currentUser) {
-        console.error("認証されていません");
+        cameraStatus.textContent =
+            "Googleログインしてください";
         return;
     }
 
@@ -183,11 +224,8 @@ async function saveRecord() {
         await addDoc(collection(db, "records"), {
 
             classroomName: name,
-
             peopleCount: count,
-
             occupancyRate: rate,
-
             timestamp: serverTimestamp()
 
         });
@@ -195,24 +233,25 @@ async function saveRecord() {
         cameraStatus.textContent =
             "記録を保存しました";
 
-   } catch (error) {
+    } catch (error) {
 
-    console.error("保存エラー:", error);
+        console.error("保存エラー:", error);
 
-    cameraStatus.textContent =
-        "保存エラー: " + error.code +
-        " / " + error.message;
+        cameraStatus.textContent =
+            "保存エラー: " + error.code +
+            " / " + error.message;
+    }
 }
-}
 
 
-// ==============================
+// =====================================
 // 記録を読み込む
-// ==============================
+// =====================================
 
 async function loadRecords() {
 
-    recordList.textContent = "記録を読み込み中...";
+    recordList.textContent =
+        "記録を読み込み中...";
 
     try {
 
@@ -237,8 +276,10 @@ async function loadRecords() {
 
             const recordTime = data.timestamp.toDate();
 
-            // 30分より古い記録は表示しない
-            if (now - recordTime.getTime() > RECORD_LIMIT) {
+            if (
+                now - recordTime.getTime() >
+                RECORD_LIMIT
+            ) {
                 return;
             }
 
@@ -248,7 +289,8 @@ async function loadRecords() {
 
             item.className = "record-item";
 
-            const dateText = recordTime.toLocaleString("ja-JP");
+            const dateText =
+                recordTime.toLocaleString("ja-JP");
 
             item.textContent =
                 "教室：" + data.classroomName +
@@ -260,6 +302,7 @@ async function loadRecords() {
         });
 
         if (!found) {
+
             recordList.textContent =
                 "直近30分の記録はありません。";
         }
@@ -269,14 +312,14 @@ async function loadRecords() {
         console.error("読み込みエラー:", error);
 
         recordList.textContent =
-            "記録を読み込めませんでした。";
+            "読み込みエラー: " + error.message;
     }
 }
 
 
-// ==============================
+// =====================================
 // YOLOモデル読み込み
-// ==============================
+// =====================================
 
 async function loadAIModel() {
 
@@ -299,9 +342,9 @@ async function loadAIModel() {
 }
 
 
-// ==============================
+// =====================================
 // 画像をYOLO用に変換
-// ==============================
+// =====================================
 
 function prepareImage() {
 
@@ -358,7 +401,8 @@ function prepareImage() {
 
     for (let i = 0; i < area; i++) {
 
-        input[i] = imageData[i * 4] / 255;
+        input[i] =
+            imageData[i * 4] / 255;
 
         input[area + i] =
             imageData[i * 4 + 1] / 255;
@@ -384,9 +428,9 @@ function prepareImage() {
 }
 
 
-// ==============================
+// =====================================
 // 検出範囲の重なりを計算
-// ==============================
+// =====================================
 
 function calculateIoU(a, b) {
 
@@ -401,19 +445,21 @@ function calculateIoU(a, b) {
         Math.max(0, y2 - y1);
 
     const areaA =
-        (a.x2 - a.x1) * (a.y2 - a.y1);
+        (a.x2 - a.x1) *
+        (a.y2 - a.y1);
 
     const areaB =
-        (b.x2 - b.x1) * (b.y2 - b.y1);
+        (b.x2 - b.x1) *
+        (b.y2 - b.y1);
 
     return intersection /
         (areaA + areaB - intersection);
 }
 
 
-// ==============================
+// =====================================
 // 重複した検出結果を整理
-// ==============================
+// =====================================
 
 function applyNMS(boxes) {
 
@@ -425,7 +471,8 @@ function applyNMS(boxes) {
 
         const overlaps = result.some(
             selected =>
-                calculateIoU(box, selected) > NMS_THRESHOLD
+                calculateIoU(box, selected) >
+                NMS_THRESHOLD
         );
 
         if (!overlaps) {
@@ -437,9 +484,9 @@ function applyNMS(boxes) {
 }
 
 
-// ==============================
+// =====================================
 // YOLOの結果から人数を数える
-// ==============================
+// =====================================
 
 function countPeople(output, imageInfo) {
 
@@ -518,9 +565,9 @@ function countPeople(output, imageInfo) {
 }
 
 
-// ==============================
+// =====================================
 // カメラ開始
-// ==============================
+// =====================================
 
 startButton.addEventListener("click", async () => {
 
@@ -528,17 +575,19 @@ startButton.addEventListener("click", async () => {
 
     try {
 
-        const user = await authReady;
+        if (!currentUser) {
 
-        if (!user) {
             cameraStatus.textContent =
-                "認証できていません";
+                "先にGoogleログインしてください";
+
             return;
         }
 
         if (!classroomName.value.trim()) {
+
             cameraStatus.textContent =
                 "教室名を入力してください";
+
             return;
         }
 
@@ -566,7 +615,7 @@ startButton.addEventListener("click", async () => {
         cameraStatus.textContent =
             "YOLOで人数を測定中";
 
-        // 5分ごとに記録
+        // 指定した間隔で記録
         saveTimer = setInterval(
             saveRecord,
             SAVE_INTERVAL
@@ -579,14 +628,21 @@ startButton.addEventListener("click", async () => {
         console.error(error);
 
         cameraStatus.textContent =
-            "起動できませんでした：" + error.message;
+            "起動エラー: " + error.message;
 
         isDetecting = false;
 
+        if (saveTimer) {
+            clearInterval(saveTimer);
+            saveTimer = null;
+        }
+
         if (cameraStream) {
+
             cameraStream.getTracks().forEach(
                 track => track.stop()
             );
+
             cameraStream = null;
         }
 
@@ -595,9 +651,9 @@ startButton.addEventListener("click", async () => {
 });
 
 
-// ==============================
+// =====================================
 // 人物検出
-// ==============================
+// =====================================
 
 async function detectPeople() {
 
@@ -637,10 +693,10 @@ async function detectPeople() {
 
     } catch (error) {
 
-        console.error("YOLO Detection Error:", error);
+        console.error("YOLO検出エラー:", error);
 
         cameraStatus.textContent =
-            "検出エラーが発生しました";
+            "検出エラー: " + error.message;
 
         isDetecting = false;
 
@@ -658,21 +714,21 @@ async function detectPeople() {
 }
 
 
-// ==============================
+// =====================================
 // カメラ停止
-// ==============================
+// =====================================
 
 stopButton.addEventListener("click", () => {
 
     isDetecting = false;
 
-    // 5分ごとの保存を停止
     if (saveTimer) {
+
         clearInterval(saveTimer);
+
         saveTimer = null;
     }
 
-    // カメラを停止
     if (cameraStream) {
 
         cameraStream.getTracks().forEach(
