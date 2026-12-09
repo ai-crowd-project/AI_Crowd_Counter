@@ -1,7 +1,26 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+import {
+    getFirestore,
+    collection,
+    addDoc,
+    getDocs,
+    query,
+    orderBy,
+    serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+import {
+    getAuth,
+    onAuthStateChanged,
+    signInAnonymously
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+
+// ==============================
+// Firebase設定
+// ==============================
 
 const firebaseConfig = {
     apiKey: "AIzaSyCcmnDD-NC407qN80CqYAeFKf2Lmexk3is",
@@ -16,41 +35,103 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const auth = getAuth(app);
 
-signInAnonymously(auth).catch(error => {
-    console.error("匿名認証エラー:", error);
-});
+
+// ==============================
+// HTML要素の取得
+// ==============================
+
 const video = document.getElementById("camera");
+
 const startButton = document.getElementById("startCamera");
 const stopButton = document.getElementById("stopCamera");
 const cameraStatus = document.getElementById("cameraStatus");
-auth.onAuthStateChanged(user => {
-    if (user) {
-        cameraStatus.textContent = "認証ID：" + user.uid;
-    }
-});
 
 const peopleCount = document.getElementById("peopleCount");
 const occupancyRate = document.getElementById("occupancyRate");
+
+const classroomName = document.getElementById("classroomName");
+const recordList = document.getElementById("recordList");
 
 const homeScreen = document.getElementById("homeScreen");
 const recordScreen = document.getElementById("recordScreen");
 const viewScreen = document.getElementById("viewScreen");
 
+
+// ==============================
+// 基本設定
+// ==============================
+
 const CLASSROOM_CAPACITY = 40;
 const INPUT_SIZE = 640;
+
 const CONFIDENCE_THRESHOLD = 0.4;
 const NMS_THRESHOLD = 0.45;
 
+const SAVE_INTERVAL = 5 * 60 * 1000;
+const RECORD_LIMIT = 30 * 60 * 1000;
+
+
+// ==============================
+// 状態管理
+// ==============================
+
 let cameraStream = null;
 let model = null;
-let isDetecting = false;
 
+let isDetecting = false;
+let saveTimer = null;
+
+let currentUser = null;
+
+let resolveAuthReady;
+
+const authReady = new Promise(resolve => {
+    resolveAuthReady = resolve;
+});
+
+
+// ==============================
+// Firebase匿名認証
+// ==============================
+
+onAuthStateChanged(auth, async (user) => {
+
+    if (user) {
+        currentUser = user;
+
+        cameraStatus.textContent =
+            "認証ID: " + user.uid;
+
+        resolveAuthReady(user);
+
+    } else {
+        try {
+            await signInAnonymously(auth);
+
+        } catch (error) {
+            console.error("認証エラー:", error);
+
+            cameraStatus.textContent =
+                "認証に失敗しました";
+
+            resolveAuthReady(null);
+        }
+    }
+});
+
+
+// ==============================
 // 画面切り替え
+// ==============================
+
 function showScreen(screen) {
+
     homeScreen.hidden = true;
     recordScreen.hidden = true;
     viewScreen.hidden = true;
+
     screen.hidden = false;
+
     window.scrollTo(0, 0);
 }
 
@@ -60,6 +141,7 @@ document.getElementById("goRecord").addEventListener("click", () => {
 
 document.getElementById("goView").addEventListener("click", () => {
     showScreen(viewScreen);
+    loadRecords();
 });
 
 document.getElementById("backHome1").addEventListener("click", () => {
@@ -70,26 +152,160 @@ document.getElementById("backHome2").addEventListener("click", () => {
     showScreen(homeScreen);
 });
 
+
+// ==============================
+// Firestoreに記録を保存
+// ==============================
+
+async function saveRecord() {
+
+    if (!currentUser) {
+        console.error("認証されていません");
+        return;
+    }
+
+    const name = classroomName.value.trim();
+
+    if (!name) {
+        cameraStatus.textContent =
+            "教室名を入力してください";
+        return;
+    }
+
+    const count = Number(peopleCount.textContent);
+
+    const rate = Math.round(
+        (count / CLASSROOM_CAPACITY) * 100
+    );
+
+    try {
+
+        await addDoc(collection(db, "records"), {
+
+            classroomName: name,
+
+            peopleCount: count,
+
+            occupancyRate: rate,
+
+            timestamp: serverTimestamp()
+
+        });
+
+        cameraStatus.textContent =
+            "記録を保存しました";
+
+    } catch (error) {
+
+        console.error("保存エラー:", error);
+
+        cameraStatus.textContent =
+            "保存できませんでした。Firestoreのルールを確認してください";
+    }
+}
+
+
+// ==============================
+// 記録を読み込む
+// ==============================
+
+async function loadRecords() {
+
+    recordList.textContent = "記録を読み込み中...";
+
+    try {
+
+        const recordsQuery = query(
+            collection(db, "records"),
+            orderBy("timestamp", "desc")
+        );
+
+        const snapshot = await getDocs(recordsQuery);
+
+        recordList.textContent = "";
+
+        const now = Date.now();
+
+        let found = false;
+
+        snapshot.forEach((doc) => {
+
+            const data = doc.data();
+
+            if (!data.timestamp) return;
+
+            const recordTime = data.timestamp.toDate();
+
+            // 30分より古い記録は表示しない
+            if (now - recordTime.getTime() > RECORD_LIMIT) {
+                return;
+            }
+
+            found = true;
+
+            const item = document.createElement("div");
+
+            item.className = "record-item";
+
+            const dateText = recordTime.toLocaleString("ja-JP");
+
+            item.textContent =
+                "教室：" + data.classroomName +
+                " / 人数：" + data.peopleCount + "人" +
+                " / 混雑率：" + data.occupancyRate + "%" +
+                " / 時刻：" + dateText;
+
+            recordList.appendChild(item);
+        });
+
+        if (!found) {
+            recordList.textContent =
+                "直近30分の記録はありません。";
+        }
+
+    } catch (error) {
+
+        console.error("読み込みエラー:", error);
+
+        recordList.textContent =
+            "記録を読み込めませんでした。";
+    }
+}
+
+
+// ==============================
 // YOLOモデル読み込み
+// ==============================
+
 async function loadAIModel() {
+
     if (model) return model;
 
-    cameraStatus.textContent = "YOLOモデルを読み込み中...";
+    cameraStatus.textContent =
+        "YOLOモデルを読み込み中...";
 
     ort.env.wasm.wasmPaths =
         "https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/";
 
     model = await ort.InferenceSession.create(
         "yolov8n.onnx",
-        { executionProviders: ["wasm"] }
+        {
+            executionProviders: ["wasm"]
+        }
     );
 
     return model;
 }
 
-// 画像をYOLO用の形式に変換
+
+// ==============================
+// 画像をYOLO用に変換
+// ==============================
+
 function prepareImage() {
+
     const canvas = document.createElement("canvas");
+
     canvas.width = INPUT_SIZE;
     canvas.height = INPUT_SIZE;
 
@@ -110,7 +326,13 @@ function prepareImage() {
     const padY = (INPUT_SIZE - newHeight) / 2;
 
     ctx.fillStyle = "rgb(114, 114, 114)";
-    ctx.fillRect(0, 0, INPUT_SIZE, INPUT_SIZE);
+
+    ctx.fillRect(
+        0,
+        0,
+        INPUT_SIZE,
+        INPUT_SIZE
+    );
 
     ctx.drawImage(
         video,
@@ -121,7 +343,10 @@ function prepareImage() {
     );
 
     const imageData = ctx.getImageData(
-        0, 0, INPUT_SIZE, INPUT_SIZE
+        0,
+        0,
+        INPUT_SIZE,
+        INPUT_SIZE
     ).data;
 
     const input = new Float32Array(
@@ -131,17 +356,24 @@ function prepareImage() {
     const area = INPUT_SIZE * INPUT_SIZE;
 
     for (let i = 0; i < area; i++) {
+
         input[i] = imageData[i * 4] / 255;
-        input[area + i] = imageData[i * 4 + 1] / 255;
-        input[area * 2 + i] = imageData[i * 4 + 2] / 255;
+
+        input[area + i] =
+            imageData[i * 4 + 1] / 255;
+
+        input[area * 2 + i] =
+            imageData[i * 4 + 2] / 255;
     }
 
     return {
+
         tensor: new ort.Tensor(
             "float32",
             input,
             [1, 3, INPUT_SIZE, INPUT_SIZE]
         ),
+
         scale,
         padX,
         padY,
@@ -150,15 +382,22 @@ function prepareImage() {
     };
 }
 
-// 重なった検出結果を整理
+
+// ==============================
+// 検出範囲の重なりを計算
+// ==============================
+
 function calculateIoU(a, b) {
+
     const x1 = Math.max(a.x1, b.x1);
     const y1 = Math.max(a.y1, b.y1);
+
     const x2 = Math.min(a.x2, b.x2);
     const y2 = Math.min(a.y2, b.y2);
 
     const intersection =
-        Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+        Math.max(0, x2 - x1) *
+        Math.max(0, y2 - y1);
 
     const areaA =
         (a.x2 - a.x1) * (a.y2 - a.y1);
@@ -166,15 +405,23 @@ function calculateIoU(a, b) {
     const areaB =
         (b.x2 - b.x1) * (b.y2 - b.y1);
 
-    return intersection / (areaA + areaB - intersection);
+    return intersection /
+        (areaA + areaB - intersection);
 }
 
+
+// ==============================
+// 重複した検出結果を整理
+// ==============================
+
 function applyNMS(boxes) {
+
     boxes.sort((a, b) => b.score - a.score);
 
     const result = [];
 
     for (const box of boxes) {
+
         const overlaps = result.some(
             selected =>
                 calculateIoU(box, selected) > NMS_THRESHOLD
@@ -188,17 +435,26 @@ function applyNMS(boxes) {
     return result;
 }
 
-// YOLOの結果から人物を数える
+
+// ==============================
+// YOLOの結果から人数を数える
+// ==============================
+
 function countPeople(output, imageInfo) {
+
     const dims = output.dims;
     const data = output.data;
 
     const channelsFirst = dims[1] < dims[2];
 
-    const attributes = channelsFirst ? dims[1] : dims[2];
-    const boxCount = channelsFirst ? dims[2] : dims[1];
+    const attributes =
+        channelsFirst ? dims[1] : dims[2];
+
+    const boxCount =
+        channelsFirst ? dims[2] : dims[1];
 
     function value(attribute, index) {
+
         return channelsFirst
             ? data[attribute * boxCount + index]
             : data[index * attributes + attribute];
@@ -206,14 +462,18 @@ function countPeople(output, imageInfo) {
 
     const boxes = [];
 
-    // YOLOv8 COCOモデルの人物クラスは0番
+    // COCOモデルの人物クラスは0番
     for (let i = 0; i < boxCount; i++) {
+
         const score = value(4, i);
 
-        if (score < CONFIDENCE_THRESHOLD) continue;
+        if (score < CONFIDENCE_THRESHOLD) {
+            continue;
+        }
 
         const centerX = value(0, i);
         const centerY = value(1, i);
+
         const boxWidth = value(2, i);
         const boxHeight = value(3, i);
 
@@ -242,58 +502,128 @@ function countPeople(output, imageInfo) {
         );
 
         if (x2 > x1 && y2 > y1) {
-            boxes.push({ x1, y1, x2, y2, score });
+
+            boxes.push({
+                x1,
+                y1,
+                x2,
+                y2,
+                score
+            });
         }
     }
 
     return applyNMS(boxes).length;
 }
 
+
+// ==============================
 // カメラ開始
+// ==============================
+
 startButton.addEventListener("click", async () => {
+
     if (isDetecting) return;
 
     try {
+
+        const user = await authReady;
+
+        if (!user) {
+            cameraStatus.textContent =
+                "認証できていません";
+            return;
+        }
+
+        if (!classroomName.value.trim()) {
+            cameraStatus.textContent =
+                "教室名を入力してください";
+            return;
+        }
+
         await loadAIModel();
 
-        cameraStatus.textContent = "カメラを起動中...";
+        cameraStatus.textContent =
+            "カメラを起動中...";
 
-        cameraStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: "environment" },
-            audio: false
-        });
+        cameraStream =
+            await navigator.mediaDevices.getUserMedia({
+
+                video: {
+                    facingMode: "environment"
+                },
+
+                audio: false
+            });
 
         video.srcObject = cameraStream;
+
         await video.play();
 
         isDetecting = true;
-        cameraStatus.textContent = "YOLOで人数を測定中";
+
+        cameraStatus.textContent =
+            "YOLOで人数を測定中";
+
+        // 5分ごとに記録
+        saveTimer = setInterval(
+            saveRecord,
+            SAVE_INTERVAL
+        );
 
         detectPeople();
 
     } catch (error) {
+
         console.error(error);
+
         cameraStatus.textContent =
             "起動できませんでした：" + error.message;
+
+        isDetecting = false;
+
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(
+                track => track.stop()
+            );
+            cameraStream = null;
+        }
+
+        video.srcObject = null;
     }
 });
 
+
+// ==============================
 // 人物検出
+// ==============================
+
 async function detectPeople() {
+
     if (!isDetecting || !model) return;
 
     try {
-        if (video.videoWidth > 0 && video.videoHeight > 0) {
+
+        if (
+            video.videoWidth > 0 &&
+            video.videoHeight > 0
+        ) {
+
             const imageInfo = prepareImage();
 
             const feeds = {
-                [model.inputNames[0]]: imageInfo.tensor
+
+                [model.inputNames[0]]:
+                    imageInfo.tensor
             };
 
             const results = await model.run(feeds);
-            const output = results[model.outputNames[0]];
 
-            const count = countPeople(output, imageInfo);
+            const output =
+                results[model.outputNames[0]];
+
+            const count =
+                countPeople(output, imageInfo);
 
             peopleCount.textContent = count;
 
@@ -305,9 +635,19 @@ async function detectPeople() {
         }
 
     } catch (error) {
+
         console.error("YOLO Detection Error:", error);
-        cameraStatus.textContent = "検出エラーが発生しました";
+
+        cameraStatus.textContent =
+            "検出エラーが発生しました";
+
         isDetecting = false;
+
+        if (saveTimer) {
+            clearInterval(saveTimer);
+            saveTimer = null;
+        }
+
         return;
     }
 
@@ -316,17 +656,36 @@ async function detectPeople() {
     }
 }
 
+
+// ==============================
 // カメラ停止
+// ==============================
+
 stopButton.addEventListener("click", () => {
+
     isDetecting = false;
 
+    // 5分ごとの保存を停止
+    if (saveTimer) {
+        clearInterval(saveTimer);
+        saveTimer = null;
+    }
+
+    // カメラを停止
     if (cameraStream) {
-        cameraStream.getTracks().forEach(track => track.stop());
+
+        cameraStream.getTracks().forEach(
+            track => track.stop()
+        );
+
         cameraStream = null;
     }
 
     video.srcObject = null;
+
     peopleCount.textContent = "0";
     occupancyRate.textContent = "0";
-    cameraStatus.textContent = "カメラは停止中です";
+
+    cameraStatus.textContent =
+        "カメラは停止中です";
 });
