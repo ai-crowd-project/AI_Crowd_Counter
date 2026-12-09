@@ -4,14 +4,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI教室混雑度モニター</title>
+    <title>人数カウンター</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
     <header>
-        <h1>AI教室混雑度モニター</h1>
-        <p>教室の混雑状況をリアルタイムで確認</p>
+        <h1>人数カウンター</h1>
+        <p>混雑状況をリアルタイムで確認</p>
     </header>
 
     <main>
@@ -21,6 +21,9 @@
 
             <h2>メニュー</h2>
 
+            <button id="goRecord">記録をする</button>
+            <button id="goView">記録を見る</button>
+
             <!-- Googleログイン -->
             <div id="authArea">
                 <p id="loginStatus">ログインしていません</p>
@@ -29,18 +32,17 @@
                 </button>
             </div>
 
-            <button id="goRecord">記録をする</button>
-            <button id="goView">記録を見る</button>
-
         </section>
 
 
         <!-- 記録画面 -->
         <section id="recordScreen" hidden>
 
-            <button id="backHome1">ホームに戻る</button>
+            <button id="backHome1" class="back-button">
+                ← ホームに戻る
+            </button>
 
-            <h2>混雑状況を記録</h2>
+            <h2 class="page-title">混雑状況を記録</h2>
 
             <div class="camera-area">
 
@@ -93,11 +95,15 @@
         <!-- 記録を見る画面 -->
         <section id="viewScreen" hidden>
 
-            <button id="backHome2">ホームに戻る</button>
+            <button id="backHome2" class="back-button">
+                ← ホームに戻る
+            </button>
 
-            <h2>記録一覧</h2>
+            <h2 class="page-title">記録一覧</h2>
 
-            <p>直近30分の記録を表示します。</p>
+            <p class="description">
+                直近30分の記録を表示します。
+            </p>
 
             <div id="recordList">
                 <p>まだ記録がありません。</p>
