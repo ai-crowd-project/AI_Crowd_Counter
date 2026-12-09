@@ -23,6 +23,11 @@ const video = document.getElementById("camera");
 const startButton = document.getElementById("startCamera");
 const stopButton = document.getElementById("stopCamera");
 const cameraStatus = document.getElementById("cameraStatus");
+auth.onAuthStateChanged(user => {
+    if (user) {
+        cameraStatus.textContent = "認証ID：" + user.uid;
+    }
+});
 
 const peopleCount = document.getElementById("peopleCount");
 const occupancyRate = document.getElementById("occupancyRate");
