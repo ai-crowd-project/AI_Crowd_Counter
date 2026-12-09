@@ -67,7 +67,7 @@ const INPUT_SIZE = 640;
 const CONFIDENCE_THRESHOLD = 0.4;
 const NMS_THRESHOLD = 0.45;
 
-const SAVE_INTERVAL = 5 * 60 * 1000;
+const SAVE_INTERVAL = 10 * 1000;
 const RECORD_LIMIT = 30 * 60 * 1000;
 
 
@@ -195,13 +195,14 @@ async function saveRecord() {
         cameraStatus.textContent =
             "記録を保存しました";
 
-    } catch (error) {
+   } catch (error) {
 
-        console.error("保存エラー:", error);
+    console.error("保存エラー:", error);
 
-        cameraStatus.textContent =
-            "保存できませんでした。Firestoreのルールを確認してください";
-    }
+    cameraStatus.textContent =
+        "保存エラー: " + error.code +
+        " / " + error.message;
+}
 }
 
 
