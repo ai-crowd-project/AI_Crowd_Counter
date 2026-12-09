@@ -93,16 +93,23 @@ main {
    Googleログイン
 ============================== */
 
+/* ==============================
+   Googleログイン
+============================== */
+
 #authArea {
-    margin-top: 35px;
-    padding-top: 15px;
+    margin-top: 30px;
+    padding: 12px 15px;
     text-align: right;
-    border-top: 1px solid #edf0f3;
+
+    background: #f1f5f9;
+    border-radius: 12px;
+    border: none;
 }
 
 #loginStatus {
-    margin: 0 0 8px;
-    color: #7b8794;
+    margin: 0 0 6px;
+    color: #64748b;
     font-size: 12px;
     overflow-wrap: anywhere;
 }
@@ -112,15 +119,15 @@ main {
     max-width: 100%;
     padding: 8px 15px;
 
-    background: #edf0f3;
-    color: #52606d;
+    background: #e2e8f0;
+    color: #475569;
 
     border-radius: 20px;
     font-size: 12px;
 }
 
 #googleLoginButton:hover {
-    background: #dfe5eb;
+    background: #cbd5e1;
 }
 
 #googleLoginButton:disabled {
