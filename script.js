@@ -76,7 +76,7 @@ const NMS_THRESHOLD = 0.45;
 // 保存間隔
 // テスト中は 10 * 1000 に変更
 // 通常運用では 5 * 60 * 1000 に戻す
-const SAVE_INTERVAL = 10 * 1000;
+const SAVE_INTERVAL = 5 * 60 * 1000;
 
 // 記録の表示期間
 const RECORD_LIMIT = 30 * 60 * 1000;
